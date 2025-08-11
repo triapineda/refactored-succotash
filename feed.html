@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IG Grid — Notion (read-only)</title>
+<style>
+:root{--gap:1px;--tile-aspect:4/5;--bg:#fff;--fg:#111}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial}
+.app{max-width:980px;margin:0 auto;padding:12px}
+.top{display:flex;justify-content:flex-end;margin-bottom:8px;gap:8px}
+.btn{appearance:none;border:0;padding:9px 12px;border-radius:6px;background:#111;color:#fff;font-weight:600;cursor:pointer}
+.btn:active{transform:translateY(1px)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap);min-height:320px;background:#fff}
+.tile{position:relative;width:100%;aspect-ratio:var(--tile-aspect);overflow:hidden;background:#fff}
+.tile img{width:100%;height:100%;object-fit:cover;display:block;-webkit-user-drag:none;user-select:none}
+.ph{background:#f3f4f6} /* placeholders visible */
+.err{margin-top:8px;color:#b91c1c;background:#fee2e2;border:1px solid #fecaca;padding:8px 10px;border-radius:6px;display:none}
+.note{margin-top:8px;color:#6b7280;font-size:12px}
+</style>
+</head><body>
+<div class="app">
+  <div class="top">
+    <button id="reload" class="btn">Reload</button>
+  </div>
+  <div id="grid" class="grid" aria-live="polite" aria-busy="false"></div>
+  <div id="err" class="err"></div>
+  <div class="note">This grid reads from your Notion database via /api/posts. To edit, update the Notion DB (Image, Order, Published).</div>
+</div>
+<script>
+(()=>{ "use strict";
+const grid=document.getElementById('grid');
+const reloadBtn=document.getElementById('reload');
+const err=document.getElementById('err');
+const API=(new URLSearchParams(location.search).get('endpoint')) || (location.origin + '/api/posts');
+
+function showErr(m){ err.textContent=m||''; err.style.display=m?'block':'none'; }
+function clearErr(){ showErr(''); }
+
+function tileCount(n){
+  return Math.max(9, Math.ceil(n/3)*3);
+}
+
+function render(posts){
+  grid.setAttribute('aria-busy','true');
+  grid.innerHTML='';
+  const count=tileCount(posts.length);
+  posts.forEach(p=>{
+    const t=document.createElement('div');
+    t.className='tile';
+    const content = p.link ? document.createElement('a') : document.createElement('div');
+    if (p.link){ content.href=p.link; content.target='_blank'; content.rel='noopener noreferrer'; }
+    const img=document.createElement('img'); img.alt=''; img.loading='lazy'; img.src=p.image;
+    content.appendChild(img); t.appendChild(content); grid.appendChild(t);
+  });
+  for(let i=posts.length;i<count;i++){ const ph=document.createElement('div'); ph.className='tile ph'; grid.appendChild(ph); }
+  grid.setAttribute('aria-busy','false');
+}
+
+async function load(){
+  clearErr();
+  try{
+    const res=await fetch(API, { method:'GET' });
+    if(!res.ok) throw new Error('HTTP '+res.status+' from '+API);
+    const json=await res.json();
+    const posts = Array.isArray(json.posts) ? json.posts.filter(p=>p && p.image) : [];
+    render(posts);
+  }catch(ex){
+    showErr('Failed to load: ' + (ex?.message || ex));
+    render([]);
+  }
+}
+
+reloadBtn.addEventListener('click', load);
+load();
+})();
+</script>
+</body></html>
